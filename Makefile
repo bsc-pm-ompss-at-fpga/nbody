@@ -1,6 +1,19 @@
 .PHONY: clean
 all: help
 
+PROGRAM_ = nbody
+
+common-help:
+	@echo 'Supported targets:           $(PROGRAM_)-p, $(PROGRAM_)-i, $(PROGRAM_)-d, $(PROGRAM_)-seq, design-p, design-i, design-d, bitstream-p, bitstream-i, bitstream-d, clean, help'
+	@echo 'FPGA env. variables:         BOARD, FPGA_CLOCK, FPGA_MEMORY_PORT_WIDTH, MEMORY_INTERLEAVING_STRIDE, SIMPLIFY_INTERCONNECTION, INTERCONNECT_OPT, INTERCONNECT_REGSLICE, FLOORPLANNING_CONSTR, SLR_SLICES, PLACEMENT_FILE'
+	@echo 'Benchmark env. variables:    BIGO, NBODY_BLOCK_SIZE, NBODY_NCALCFORCES, NBODY_NUM_FBLOCK_ACCS'
+
+# FPGA bitstream parameters
+FPGA_CLOCK             ?= 200
+FPGA_HWRUNTIME         ?= pom
+FPGA_MEMORY_PORT_WIDTH ?= 128
+INTERCONNECT_OPT       ?= performance
+
 # Include the corresponding compiler makefile
 --setup: FORCE
   ifeq ($(COMPILER),llvm)
@@ -15,19 +28,6 @@ all: help
   endif
 FORCE:
 
-PROGRAM_ = nbody
-
-common-help:
-	@echo 'Supported targets:           $(PROGRAM_)-p, $(PROGRAM_)-i, $(PROGRAM_)-d, $(PROGRAM_)-seq, design-p, design-i, design-d, bitstream-p, bitstream-i, bitstream-d, clean, help'
-	@echo 'FPGA env. variables:         BOARD, FPGA_CLOCK, FPGA_MEMORY_PORT_WIDTH, MEMORY_INTERLEAVING_STRIDE, SIMPLIFY_INTERCONNECTION, INTERCONNECT_OPT, INTERCONNECT_REGSLICE, FLOORPLANNING_CONSTR, SLR_SLICES, PLACEMENT_FILE'
-	@echo 'Benchmark env. variables:    BIGO, NBODY_BLOCK_SIZE, NBODY_NCALCFORCES, NBODY_NUM_FBLOCK_ACCS'
-
-# FPGA bitstream parameters
-FPGA_CLOCK             ?= 200
-FPGA_HWRUNTIME         ?= pom
-FPGA_MEMORY_PORT_WIDTH ?= 128
-INTERCONNECT_OPT       ?= performance
-
 # Nbody parameters
 BIGO                  ?= N2
 NBODY_BLOCK_SIZE      ?= 2048
@@ -41,6 +41,10 @@ COMPILER_FLAGS_ += -Isrc -DBIGO=$(BIGO) -D_BIGO_$(BIGO) -DBLOCK_SIZE=$(BS) -DNBO
 
 # Linker flags
 LINKER_FLAGS_ += -lrt -lm
+
+COMPILER_FLAGS_   += -DRUNTIME_MODE=\"perf\"
+COMPILER_FLAGS_D_ += -DRUNTIME_MODE=\"debug\"
+COMPILER_FLAGS_I_ += -DRUNTIME_MODE=\"instr\"
 
 PROGRAM_SRC = \
     src/common/common.c                \
