@@ -45,8 +45,10 @@ int main(int argc, char** argv)
 	
 	nbody_stats(&nbody, &conf, end - start);
 	
+    int validate_err = 0;
 	if (conf.save_result && !conf.force_generation) nbody_save_particles(&nbody);
-	if (conf.check_result) nbody_check(&nbody);
+	if (conf.check_result) validate_err = nbody_check(&nbody);
 	nbody_free(&nbody);
-	return 0;
+    if (validate_err) return 1;
+    else return 0;
 }

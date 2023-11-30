@@ -59,16 +59,17 @@ void nbody_generate_particles(const nbody_conf_t *conf, const nbody_file_t *file
 	assert(!err);
 }
 
-void nbody_check(const nbody_t *nbody)
+int nbody_check(const nbody_t *nbody)
 {
 	char fname[1024];
 	sprintf(fname, "%s.ref", nbody->file.name);
 	if (access(fname, F_OK) != 0) {
 		fprintf(stderr, "Warning: %s file does not exist. Skipping the check...\n", fname);
-		return;
+		return 1;
 	}
 	
 	const int fd = open(fname, O_RDONLY, 0);
+    int validate_err;
 	assert(fd >= 0);
 	
 	particles_block_t *reference = mmap(NULL, nbody->file.size, PROT_READ, MAP_SHARED, fd, 0);
@@ -76,8 +77,10 @@ void nbody_check(const nbody_t *nbody)
 	
 	if (nbody_compare_particles(nbody->particles, reference, nbody->num_blocks)) {
 		printf("Result validation: OK\n");
+        validate_err = 0;
 	} else {
 		printf("Result validation: ERROR\n");
+        validate_err = 1;
 	}
 	
 	int err = munmap(reference, nbody->file.size);
@@ -85,6 +88,7 @@ void nbody_check(const nbody_t *nbody)
 	
 	err = close(fd);
 	assert(!err);
+    return validate_err;
 }
 
 nbody_file_t nbody_setup_file(const nbody_conf_t *conf)

@@ -57,7 +57,7 @@ void nbody_particle_init(const nbody_conf_t *conf, particles_block_t *part);
 void nbody_stats(const nbody_t *nbody, const nbody_conf_t *conf, double time);
 void nbody_save_particles(const nbody_t *nbody);
 void nbody_free(nbody_t *nbody);
-void nbody_check(const nbody_t *nbody);
+int nbody_check(const nbody_t *nbody);
 int nbody_compare_particles(const particles_block_t *local, const particles_block_t *reference, int num_blocks);
 
 #endif // NBODY_H
