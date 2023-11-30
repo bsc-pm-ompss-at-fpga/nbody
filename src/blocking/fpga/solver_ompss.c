@@ -43,7 +43,7 @@ static const unsigned int FORCE_FPGABLOCK_SIZE     = 3*BLOCK_SIZE;
 
 #pragma oss task label("calculate_forces_block") \
 	device(fpga) num_instances(FBLOCK_NUM_ACCS) \
-	inout(x[0]) in(pos_x1[0], pos_x2[0]) \
+	inout([1]x) in([1]pos_x1, [1]pos_x2) \
 	copy_inout([BLOCK_SIZE_C]x, [BLOCK_SIZE_C]y, [BLOCK_SIZE_C]z) \
 	copy_in([BLOCK_SIZE_C]pos_x1, [BLOCK_SIZE_C]pos_y1, [BLOCK_SIZE_C]pos_z1, [BLOCK_SIZE_C]mass1) \
 	copy_in([BLOCK_SIZE_C]pos_x2, [BLOCK_SIZE_C]pos_y2, [BLOCK_SIZE_C]pos_z2, [BLOCK_SIZE_C]weight2)
