@@ -46,7 +46,7 @@ void nbody_generate_particles(const nbody_conf_t *conf, const nbody_file_t *file
 	int err = ftruncate(fd, size);
 	assert(!err);
 	
-	particles_block_t * const particles = mmap(NULL, size, PROT_WRITE|PROT_READ, MAP_SHARED, fd, 0);
+	particles_block_t * const particles = (particles_block_t*)mmap(NULL, size, PROT_WRITE|PROT_READ, MAP_SHARED, fd, 0);
 	
 	for(int i = 0; i < conf->num_blocks; i++) {
 		nbody_particle_init(conf, particles+i);
@@ -72,7 +72,7 @@ int nbody_check(const nbody_t *nbody)
     int validate_err;
 	assert(fd >= 0);
 	
-	particles_block_t *reference = mmap(NULL, nbody->file.size, PROT_READ, MAP_SHARED, fd, 0);
+	particles_block_t *reference = (particles_block_t*)mmap(NULL, nbody->file.size, PROT_READ, MAP_SHARED, fd, 0);
 	assert(reference != MAP_FAILED);
 	
 	if (nbody_compare_particles(nbody->particles, reference, nbody->num_blocks)) {
@@ -117,7 +117,7 @@ particles_block_t * nbody_load_particles(const nbody_conf_t *conf, const nbody_f
 	int err = close(fd);
 	assert(!err);
 	
-	return ptr;
+	return (particles_block_t *)ptr;
 }
 
 nbody_t nbody_setup(const nbody_conf_t *conf)
@@ -130,14 +130,14 @@ nbody_t nbody_setup(const nbody_conf_t *conf)
 	nbody.file = file;
 	
 	if (conf->force_generation) {
-		nbody.particles = nbody_alloc(conf->num_blocks * sizeof(particles_block_t));
+		nbody.particles = (particles_block_t *)nbody_alloc(conf->num_blocks * sizeof(particles_block_t));
 		assert(nbody.particles != NULL);
 		
 		for (int i = 0; i < conf->num_blocks; i++) {
 			nbody_particle_init(conf, nbody.particles+i);
 		}
 		
-		nbody.forces = nbody_alloc(conf->num_blocks * sizeof(forces_block_t));
+		nbody.forces = (forces_block_t*)nbody_alloc(conf->num_blocks * sizeof(forces_block_t));
 		assert(nbody.forces != NULL);
 	}
 	else {
@@ -145,7 +145,7 @@ nbody_t nbody_setup(const nbody_conf_t *conf)
 		
 		nbody.particles = nbody_load_particles(conf, &file);
 
-		nbody.forces = nbody_alloc(conf->num_blocks * sizeof(forces_block_t));
+		nbody.forces = (forces_block_t *)nbody_alloc(conf->num_blocks * sizeof(forces_block_t));
 		memset(nbody.forces, 0, conf->num_blocks*sizeof(forces_block_t));
 	}
 	
@@ -166,7 +166,7 @@ void nbody_save_particles(const nbody_t *nbody)
 	int err = ftruncate(fd, size);
 	assert(!err);
 	
-	particles_block_t * const particles = mmap(NULL, size, PROT_WRITE|PROT_READ, MAP_SHARED, fd, 0);
+	particles_block_t * const particles = (particles_block_t *)mmap(NULL, size, PROT_WRITE|PROT_READ, MAP_SHARED, fd, 0);
 	assert(particles != MAP_FAILED);
 	
 	memcpy(particles, nbody->particles, size);
