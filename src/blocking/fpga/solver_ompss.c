@@ -168,14 +168,14 @@ void nbody_stats(const nbody_t *nbody, const nbody_conf_t *conf, double time)
 	}
 	else {
 		printf("time %f\n", time);
-		printf("bigo, %s, threads, %d, timesteps, %d, total_particles, %d, block_size, %d, blocks, %d, performance, %f\n",
+		printf("bigo %s, threads %d, timesteps %d, total_particles %d, block_size %d, blocks %d, performance %f\n",
 				TOSTRING(BIGO), nanos6_get_num_cpus(), nbody->timesteps, particles, BLOCK_SIZE,
 				nbody->num_blocks, nbody_compute_throughput(particles, nbody->timesteps, time)
 		);
 	}
 	if (conf->stats_file) {
 		//Create the JSON result file
-        (void)fclose;
+		(void)fclose;
 		FILE *res_file = fopen("test_result.json", "w+");
 		if (res_file == NULL) {
 			printf( "Cannot open 'test_result.json' file\n" );

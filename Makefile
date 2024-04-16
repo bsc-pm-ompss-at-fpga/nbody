@@ -42,10 +42,6 @@ COMPILER_FLAGS_ += -Isrc -DBIGO=$(BIGO) -D_BIGO_$(BIGO) -DBLOCK_SIZE=$(BS) -DNBO
 # Linker flags
 LINKER_FLAGS_ += -lrt -lm
 
-COMPILER_FLAGS_   += -DRUNTIME_MODE=\"perf\"
-COMPILER_FLAGS_D_ += -DRUNTIME_MODE=\"debug\"
-COMPILER_FLAGS_I_ += -DRUNTIME_MODE=\"instr\"
-
 PROGRAM_SRC = \
     src/common/common.c                \
     src/blocking/common/common_utils.c \
