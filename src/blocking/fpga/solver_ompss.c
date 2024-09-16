@@ -196,7 +196,7 @@ void nbody_stats(const nbody_t *nbody, const nbody_conf_t *conf, double time)
 			"}",
 			"nbody",
 			"ompss-2",
-			FPGA_HWRUNTIME,
+			"pom",
 			BOARD,
 			NBODY_NUM_FBLOCK_ACCS, BLOCK_SIZE, FPGA_CLOCK, FPGA_MEMORY_PORT_WIDTH,
 			getenv("RUNTIME_MODE"),
