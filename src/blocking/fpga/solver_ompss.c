@@ -16,13 +16,6 @@
 
 #include <nanos6/debug.h>
 
-//static void calculate_forces(float *forces, const float *particles, const int num_blocks);
-//static void update_particles(float *particles, float *forces, const int num_blocks, const float time_interval);
-//static void calculate_forces_block(float *x, float *y, float *z,
-//	const float *pos_x1, const float *pos_y1, const float *pos_z1, const float *mass1,
-//	const float *pos_x2, const float *pos_y2, const float *pos_z2, const float *weight2);
-//static void update_particles_block(float *particles, float *forces, const float time_interval);
-
 static const unsigned int NCALCFORCES = NBODY_NCALCFORCES;
 static const unsigned int FPGA_PWIDTH = FPGA_MEMORY_PORT_WIDTH;
 
