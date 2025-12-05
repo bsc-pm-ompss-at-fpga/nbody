@@ -1,0 +1,18 @@
+{
+    "accs": {
+        "nbody_solve": {
+            "instances": {
+                "0": {
+                    "interfaces": {
+                        "forces": {
+                            "dst": "None"
+                        },
+                        "particles": {
+                            "dst": "None"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
