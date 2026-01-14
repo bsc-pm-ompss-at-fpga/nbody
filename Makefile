@@ -1,18 +1,23 @@
-.PHONY: clean all help
+.PHONY: all help clean
+.PHONY: design-p design-i design-d
+.PHONY: bitstream-p bitstream-i bitstream-d
+.PHONY: $(PROGRAM)-seq $(PROGRAM)-p $(PROGRAM)-i $(PROGRAM)-d
 all: help
 
 PROGRAM_ = nbody
+
+PROGRAM_SRC = \
+	src/common/common.c                \
+	src/blocking/common/common_utils.c \
+	src/blocking/fpga/utils.c          \
+	src/blocking/fpga/main.c           \
+	src/blocking/fpga/solver_ompss.c
 
 help:
 	@echo 'Supported targets:           $(PROGRAM_)-p, $(PROGRAM_)-i, $(PROGRAM_)-d, $(PROGRAM_)-seq, design-p, design-i, design-d, bitstream-p, bitstream-i, bitstream-d, clean, help'
 	@echo 'FPGA env. variables:         BOARD, FPGA_CLOCK, FPGA_MEMORY_PORT_WIDTH, MEMORY_INTERLEAVING_STRIDE, SIMPLIFY_INTERCONNECTION, INTERCONNECT_OPT, INTERCONNECT_REGSLICE, FLOORPLANNING_CONSTR, SLR_SLICES, PLACEMENT_FILE'
 	@echo 'Benchmark env. variables:    BIGO, NBODY_BLOCK_SIZE, NBODY_NCALCFORCES, NBODY_NUM_FBLOCK_ACCS'
 	@echo 'Compiler env. variables:     CFLAGS, CROSS_COMPILE, LDFLAGS'
-
-# FPGA bitstream parameters
-FPGA_CLOCK             ?= 200
-FPGA_MEMORY_PORT_WIDTH ?= 128
-INTERCONNECT_OPT       ?= performance
 
 CLANG_TARGET =
 ifdef CROSS_COMPILE
@@ -29,62 +34,52 @@ AIT_FLAGS__        = --name=$(PROGRAM_) --board=$(BOARD) -c=$(FPGA_CLOCK)
 AIT_FLAGS_DESIGN__ = --to_step=design
 AIT_FLAGS_D__      = --debug_intfs=both -k -i -v
 
-#Picos configuration
-AIT_FLAGS__ += --max_deps_per_task=3 --max_args_per_task=11 --max_copies_per_task=11 --picos_tm_size=32 --picos_dm_size=102 --picos_vm_size=102
-
-# Optional optimization FPGA variables
+# Optional FPGA optimization variables
 ifdef FPGA_MEMORY_PORT_WIDTH
 	COMPILER_FLAGS_ += -fompss-fpga-memory-port-width $(FPGA_MEMORY_PORT_WIDTH)
+endif
+ifdef USER_CONFIG
+	AIT_FLAGS__ += --user_config=config_files/$(USER_CONFIG).json
 endif
 ifdef MEMORY_INTERLEAVING_STRIDE
 	AIT_FLAGS__ += --memory_interleaving_stride=$(MEMORY_INTERLEAVING_STRIDE)
 endif
-ifdef USER_CONFIG
-	AIT_FLAGS__ += --user_config=$(USER_CONFIG)
-endif
 ifdef INTERCONNECT_PRIORITIES
 	AIT_FLAGS__ += --interconnect_priorities
-endif
-ifdef INTERCONNECT_OPT
-	AIT_FLAGS__ += --interconnect_opt=$(INTERCONNECT_OPT)
 endif
 ifdef INTERCONNECT_REGSLICES
 	AIT_FLAGS__ += --interconnect_regslices
 endif
-ifdef DISABLE_UTILIZATION_CHECK
-	AIT_FLAGS__ += --disable_utilization_check
-endif
-ifdef DISABLE_CREATOR_PORTS
-	AIT_FLAGS__ += --disable_creator_ports
-endif
 ifdef DISABLE_STATIC_CONSTRAINTS
 	AIT_FLAGS__ += --disable_static_constraints
 endif
+ifdef AIT_EXTRA_FLAGS
+	AIT_FLAGS__ += $(AIT_EXTRA_FLAGS)
+endif
 
-AIT_FLAGS_        = -fompss-fpga-ait-flags "$(AIT_FLAGS__)"
-AIT_FLAGS_DESIGN_ = -fompss-fpga-ait-flags "$(AIT_FLAGS_DESIGN__)"
-AIT_FLAGS_D_      = -fompss-fpga-ait-flags "$(AIT_FLAGS_D__)"
-
-# Nbody parameters
+## N-body specifics
+# Parameters
+FPGA_CLOCK            ?= 200
+FPGA_MEMORY_PORT_WIDTH ?= 128
 BIGO                  ?= N2
 NBODY_BLOCK_SIZE      ?= 2048
 NBODY_NCALCFORCES     ?= 8
 NBODY_NUM_FBLOCK_ACCS ?= 1
 BS                     = $(NBODY_BLOCK_SIZE)
 
+# Picos configuration
+AIT_FLAGS__ += --max_deps_per_task=3 --max_args_per_task=11 --max_copies_per_task=11 --picos_tm_size=32 --picos_dm_size=102 --picos_vm_size=102
+
 # Preprocessor flags
 COMPILER_FLAGS_ += -DBOARD=\"$(BOARD)\" -DFPGA_MEMORY_PORT_WIDTH=$(FPGA_MEMORY_PORT_WIDTH) -DFPGA_CLOCK=$(FPGA_CLOCK)
-COMPILER_FLAGS_ += -Isrc -DBIGO=$(BIGO) -D_BIGO_$(BIGO) -DBLOCK_SIZE=$(BS) -DNBODY_BLOCK_SIZE=$(NBODY_BLOCK_SIZE) -DNBODY_NCALCFORCES=$(NBODY_NCALCFORCES) -DNBODY_NUM_FBLOCK_ACCS=$(NBODY_NUM_FBLOCK_ACCS)
+COMPILER_FLAGS_ += -DBIGO=$(BIGO) -D_BIGO_$(BIGO) -DBLOCK_SIZE=$(BS) -DNBODY_BLOCK_SIZE=$(NBODY_BLOCK_SIZE) -DNBODY_NCALCFORCES=$(NBODY_NCALCFORCES) -DNBODY_NUM_FBLOCK_ACCS=$(NBODY_NUM_FBLOCK_ACCS)
 
 # Linker flags
-LINKER_FLAGS_ += -lrt -lm
+LINKER_FLAGS_ += -Isrc -lrt -lm
 
-PROGRAM_SRC = \
-	src/common/common.c                \
-	src/blocking/common/common_utils.c \
-	src/blocking/fpga/utils.c          \
-	src/blocking/fpga/main.c           \
-	src/blocking/fpga/solver_ompss.c
+AIT_FLAGS_        = -fompss-fpga-ait-flags "$(AIT_FLAGS__)"
+AIT_FLAGS_DESIGN_ = -fompss-fpga-ait-flags "$(AIT_FLAGS_DESIGN__)"
+AIT_FLAGS_D_      = -fompss-fpga-ait-flags "$(AIT_FLAGS_D__)"
 
 $(PROGRAM_)-p: $(PROGRAM_SRC)
 	$(COMPILER_) $(COMPILER_FLAGS_) $^ -o $@ $(LINKER_FLAGS_)
@@ -96,7 +91,7 @@ $(PROGRAM_)-d: $(PROGRAM_SRC)
 	$(COMPILER_) $(COMPILER_FLAGS_) $(COMPILER_FLAGS_D_) $^ -o $@ $(LINKER_FLAGS_)
 
 $(PROGRAM_)-seq: $(PROGRAM_SRC)
-	$(COMPILER_) $(COMPILER_FLAGS_) $^ -o $@ $(LINKER_FLAGS_)
+	$(COMPILER_) $(COMPILER_FLAGS_) $(COMPILER_FLAGS_SEQ_) $^ -o $@ $(LINKER_FLAGS_)
 
 design-p: $(PROGRAM_SRC)
 	$(eval TMPFILE := $(shell mktemp))
@@ -143,4 +138,3 @@ bitstream-d: $(PROGRAM_SRC)
 clean:
 	rm -fv *.o $(PROGRAM_)-? $(PROGRAM_)_hls_automatic_clang.cpp ait_extracted.json
 	rm -frv $(PROGRAM_)_ait
-

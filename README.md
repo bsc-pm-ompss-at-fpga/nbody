@@ -1,4 +1,4 @@
-# N-body
+# N-body (FPGA version)
 
 ## Introduction
 An N-body simulation numerically approximates the evolution of a system of
