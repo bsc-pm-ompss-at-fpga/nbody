@@ -1,4 +1,7 @@
+nbody-*
 *.o
+*_hls_automatic_clang.pp
 *.swp
-*.log
 *_ait
+*.log
+ait_extracted.json
