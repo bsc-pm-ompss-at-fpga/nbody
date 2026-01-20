@@ -7,6 +7,7 @@
 
 #include "blocking/fpga/nbody.h"
 #include "blocking/fpga/nbody.fpga.h"
+#include "nanos6/distributed.h"
 
 #include <assert.h>
 #include <math.h>
@@ -83,8 +84,13 @@ void calculate_forces_block(float *x, float *y, float *z,
 void calculate_forces_N2(float *forces, const float *particles, const int num_blocks)
 {
 #pragma HLS inline
+	unsigned char cluster_size = OMPIF_Comm_size();
+	unsigned char rank = OMPIF_Comm_rank();
+	const unsigned int size = num_blocks / cluster_size;
+	const int lower_bound = rank * size;
+	const int upper_bound = rank * size + size;
 	for (int i = 0; i < num_blocks; i++) {
-		for (int j = 0; j < num_blocks; j++) {
+		for (int j = lower_bound; j < upper_bound; j++) {
 			float * forcesTarget = forces + j*FORCE_FPGABLOCK_SIZE;
 			const float * block1 = particles + j*PARTICLES_FPGABLOCK_SIZE;
 			const float * block2 = particles + i*PARTICLES_FPGABLOCK_SIZE;
@@ -202,11 +208,21 @@ void nbody_stats(const nbody_t *nbody, const nbody_conf_t *conf, double time)
 	}
 }
 
+#ifdef BUILD_BITSTREAM
 #pragma oss task device(fpga) inout([num_blocks*PARTICLES_FPGABLOCK_SIZE]particles, [num_blocks*FORCE_FPGABLOCK_SIZE]forces)
+#else
+#pragma oss task device(broadcaster) inout([num_blocks*PARTICLES_FPGABLOCK_SIZE]particles, [num_blocks*FORCE_FPGABLOCK_SIZE]forces)
+#endif
 void nbody_solve(float *particles, float *forces, const int num_blocks, const int timesteps, const float time_interval)
 {
+#pragma HLS inline
+	const unsigned char cluster_size = OMPIF_Comm_size();
+	const unsigned int particles_per_proc = num_blocks * 2048 / cluster_size;
+	const unsigned int size = particles_per_proc * 3;
 	for (int t = 0; t < timesteps; t++) {
 		calculate_forces(forces, particles, num_blocks);
+		#pragma oss taskwait
+		OMPIF_Allgather(forces, size*sizeof(float));
 		update_particles(particles, forces, num_blocks, time_interval);
 	}
 
