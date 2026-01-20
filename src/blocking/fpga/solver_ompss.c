@@ -36,7 +36,7 @@ static const unsigned int FORCE_FPGABLOCK_SIZE     = 3*BLOCK_SIZE;
 
 #pragma oss task label("calculate_forces_block") \
 	device(fpga) num_instances(FBLOCK_NUM_ACCS) \
-	inout([1]x) in([1]pos_x1, [1]pos_x2) \
+	inout([FORCE_FPGABLOCK_SIZE]x) in([PARTICLES_FPGABLOCK_SIZE]pos_x1) in([PARTICLES_FPGABLOCK_SIZE]pos_x2) \
 	copy_inout([BLOCK_SIZE_C]x, [BLOCK_SIZE_C]y, [BLOCK_SIZE_C]z) \
 	copy_in([BLOCK_SIZE_C]pos_x1, [BLOCK_SIZE_C]pos_y1, [BLOCK_SIZE_C]pos_z1, [BLOCK_SIZE_C]mass1) \
 	copy_in([BLOCK_SIZE_C]pos_x2, [BLOCK_SIZE_C]pos_y2, [BLOCK_SIZE_C]pos_z2, [BLOCK_SIZE_C]weight2)
@@ -85,6 +85,7 @@ void calculate_forces_N2(float *forces, const float *particles, const int num_bl
 #pragma HLS inline
 	for (int i = 0; i < num_blocks; i++) {
 		for (int j = 0; j < num_blocks; j++) {
+			/*
 			float * forcesTarget = forces + j*FORCE_FPGABLOCK_SIZE;
 			const float * block1 = particles + j*PARTICLES_FPGABLOCK_SIZE;
 			const float * block2 = particles + i*PARTICLES_FPGABLOCK_SIZE;
@@ -96,12 +97,29 @@ void calculate_forces_N2(float *forces, const float *particles, const int num_bl
 				block1 + PARTICLES_FPGABLOCK_MASS_OFFSET, block2 + PARTICLES_FPGABLOCK_POS_X_OFFSET,
 				block2 + PARTICLES_FPGABLOCK_POS_Y_OFFSET, block2 + PARTICLES_FPGABLOCK_POS_Z_OFFSET,
 				block2 + PARTICLES_FPGABLOCK_WEIGHT_OFFSET);
+			*/
+
+			// Renaming pointers of a data_dist array is currently not supported. 
+			// The name must be retained so that the task owner can be calculated correctly.
+
+			calculate_forces_block(
+				forces + j*FORCE_FPGABLOCK_SIZE + FORCE_FPGABLOCK_X_OFFSET, 
+				forces + j*FORCE_FPGABLOCK_SIZE + FORCE_FPGABLOCK_Y_OFFSET,
+				forces + j*FORCE_FPGABLOCK_SIZE + FORCE_FPGABLOCK_Z_OFFSET, 
+				particles + j*PARTICLES_FPGABLOCK_SIZE + PARTICLES_FPGABLOCK_POS_X_OFFSET,
+				particles + j*PARTICLES_FPGABLOCK_SIZE + PARTICLES_FPGABLOCK_POS_Y_OFFSET, 
+				particles + j*PARTICLES_FPGABLOCK_SIZE + PARTICLES_FPGABLOCK_POS_Z_OFFSET,
+				particles + j*PARTICLES_FPGABLOCK_SIZE + PARTICLES_FPGABLOCK_MASS_OFFSET, 
+				particles + i*PARTICLES_FPGABLOCK_SIZE + PARTICLES_FPGABLOCK_POS_X_OFFSET,
+				particles + i*PARTICLES_FPGABLOCK_SIZE + PARTICLES_FPGABLOCK_POS_Y_OFFSET, 
+				particles + i*PARTICLES_FPGABLOCK_SIZE + PARTICLES_FPGABLOCK_POS_Z_OFFSET,
+				particles + i*PARTICLES_FPGABLOCK_SIZE + PARTICLES_FPGABLOCK_WEIGHT_OFFSET);
 		}
 	}
 }
 
 
-#pragma oss task device(fpga) copy_deps inout([PARTICLES_FPGABLOCK_SIZE]particles, [FORCE_FPGABLOCK_SIZE]forces) label("update_particles_block")
+#pragma oss task device(fpga) copy_deps inout([FORCE_FPGABLOCK_SIZE]forces, [PARTICLES_FPGABLOCK_SIZE]particles) label("update_particles_block")
 void update_particles_block(float *particles, float *forces, const float time_interval)
 {
 #pragma HLS inline
@@ -202,7 +220,9 @@ void nbody_stats(const nbody_t *nbody, const nbody_conf_t *conf, double time)
 	}
 }
 
-#pragma oss task device(fpga) inout([num_blocks*PARTICLES_FPGABLOCK_SIZE]particles, [num_blocks*FORCE_FPGABLOCK_SIZE]forces)
+#pragma oss task device(fpga) inout([num_blocks*PARTICLES_FPGABLOCK_SIZE]particles, [num_blocks*FORCE_FPGABLOCK_SIZE]forces) \
+	owner("all") data_dist("all", particles, num_blocks*PARTICLES_FPGABLOCK_SIZE) \
+	data_dist(FORCE_FPGABLOCK_SIZE, forces, num_blocks*FORCE_FPGABLOCK_SIZE)
 void nbody_solve(float *particles, float *forces, const int num_blocks, const int timesteps, const float time_interval)
 {
 	for (int t = 0; t < timesteps; t++) {
